@@ -3,9 +3,6 @@
 from __future__ import annotations
 import asyncio
 import logging
-import async_timeout
-from bleak import BleakScanner
-from bleak_retry_connector import BleakClientWithServiceCache, establish_connection
 from homeassistant.components.switch import SwitchEntity
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
@@ -16,10 +13,9 @@ from homeassistant.helpers.update_coordinator import (
     CoordinatorEntity,
 )
 
-from bluetti_bt_lib import (
+from .bluetti_bt_lib import (
     build_device,
     BluettiDevice,
-    DeviceWriter,
     DeviceField,
     FieldName,
 )
@@ -28,7 +24,8 @@ from .types import FullDeviceConfig, get_category
 from . import device_info as dev_info, get_unique_id
 from .const import DATA_COORDINATOR, DATA_LOCK, DOMAIN
 from .coordinator import PollingCoordinator
-from .utils import mac_loggable, unique_id_logable
+from .device_write import async_write_field
+from .utils import controls_enabled, mac_loggable, unique_id_logable
 
 
 async def async_setup_entry(
@@ -44,10 +41,6 @@ async def async_setup_entry(
         f"{__name__}.{mac_loggable(config.address).replace(':', '_')}"
     )
 
-    if config.use_encryption is True:
-        logger.info("Controls are disabled on encrypted devices")
-        return None
-
     if config is None or not isinstance(coordinator, PollingCoordinator):
         logger.error("No coordinator found")
         return None
@@ -58,6 +51,10 @@ async def async_setup_entry(
 
     # Add switches
     bluetti_device = build_device(config.name)
+
+    if not controls_enabled(config.use_encryption, bluetti_device):
+        logger.info("Controls are disabled on encrypted devices")
+        return None
 
     switches_to_add = []
     switch_fields = bluetti_device.get_switch_fields()
@@ -124,7 +121,6 @@ class BluettiSwitch(CoordinatorEntity, SwitchEntity):
         self._attr_available = True
         self._unavailable_counter = 0
         self._attr_extra_state_attributes = {}
-        self.async_write_ha_state()
 
     def _set_unavailable(self, cause: str = "Unknown"):
         """Set switch as unavailable."""
@@ -194,36 +190,14 @@ class BluettiSwitch(CoordinatorEntity, SwitchEntity):
         )
         await self.write_to_device(False)
 
-    async def write_to_device(self, state: bool):
+    async def write_to_device(self, state):
         """Write to device."""
-
-        try:
-            device = await BleakScanner.find_device_by_address(self._address, timeout=5)
-
-            if device is None:
-                return
-
-            client = await establish_connection(
-                BleakClientWithServiceCache,
-                device,
-                device.name or "Unknown Device",
-                max_attempts=10,
-            )
-
-            if not client.is_connected:
-                return
-
-            writer = DeviceWriter(client, self._bluetti_device, lock=self._lock)
-
-            async with async_timeout.timeout(15):
-                # Send command
-                await writer.write(self._field.name, state)
-
-                # Wait until device has changed value, otherwise reading register might reset it
-                await asyncio.sleep(5)
-
-        except TimeoutError:
-            self._logger.error("Timed out for device %s", mac_loggable(self._address))
-            return None
-
-        await self.coordinator.async_request_refresh()
+        await async_write_field(
+            self.hass,
+            self.coordinator,
+            self._bluetti_device,
+            self._lock,
+            self._field.name,
+            state,
+            self._logger,
+        )

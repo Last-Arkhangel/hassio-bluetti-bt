@@ -1,5 +1,5 @@
 from homeassistant.const import EntityCategory
-from bluetti_bt_lib import FieldName
+from ..bluetti_bt_lib import FieldName
 
 
 DIAGNOSTICS = [
@@ -12,6 +12,7 @@ DIAGNOSTICS = [
 ]
 
 CONFIGS = [
+    FieldName.CTRL_AC_FREQUENCY,
     FieldName.CTRL_CHARGING_MODE,
     FieldName.CTRL_DISPLAY_TIMEOUT,
     FieldName.CTRL_ECO,
@@ -22,6 +23,7 @@ CONFIGS = [
     FieldName.CTRL_ECO_TIME_MODE,
     FieldName.CTRL_ECO_TIME_MODE_AC,
     FieldName.CTRL_ECO_TIME_MODE_DC,
+    FieldName.CTRL_GRID_SELF_ADAPTATION,
     FieldName.CTRL_POWER_LIFTING,
     FieldName.CTRL_SPLIT_PHASE,
     FieldName.CTRL_UPS_MODE,

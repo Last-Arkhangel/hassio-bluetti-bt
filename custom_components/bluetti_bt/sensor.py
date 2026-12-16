@@ -12,12 +12,12 @@ from homeassistant.const import EntityCategory
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.entity import DeviceInfo
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
-from bluetti_bt_lib import build_device, FieldName, get_unit
+from .bluetti_bt_lib import build_device, FieldName, get_unit
 
 from . import device_info as dev_info, get_unique_id, FullDeviceConfig
 from .const import DATA_COORDINATOR, DOMAIN, MANUFACTURER
 from .coordinator import PollingCoordinator
-from .utils import mac_loggable, unique_id_logable
+from .utils import controls_enabled, mac_loggable, unique_id_logable
 from .types import get_device_class, get_state_class, get_category
 
 
@@ -47,8 +47,12 @@ async def async_setup_entry(
     sensors_to_add = []
     sensor_fields = bluetti_device.get_sensor_fields()
 
-    if config.use_encryption:
-        sensor_fields = sensor_fields + bluetti_device.get_select_fields()
+    if not controls_enabled(config.use_encryption, bluetti_device):
+        sensor_fields = (
+            sensor_fields
+            + bluetti_device.get_select_fields()
+            + bluetti_device.get_number_fields()
+        )
 
     for field in sensor_fields:
         field_name = FieldName(field.name)
@@ -59,7 +63,11 @@ async def async_setup_entry(
         unit = get_unit(field_name)
         device_class = get_device_class(field_name)
         state_class = get_state_class(field_name)
-        category = None if config.use_encryption else get_category(field_name)
+        category = (
+            get_category(field_name)
+            if controls_enabled(config.use_encryption, bluetti_device)
+            else None
+        )
 
         if unit is not None:
             sensors_to_add.append(
@@ -222,7 +230,6 @@ class BluettiSensor(CoordinatorEntity, SensorEntity):
         self._attr_available = True
         self._unavailable_counter = 0
         self._attr_extra_state_attributes = {}
-        self.async_write_ha_state()
 
     def _set_unavailable(self, cause: str = "Unknown"):
         """Set sensor as unavailable."""

@@ -10,13 +10,13 @@ from homeassistant.helpers.entity import DeviceInfo
 from homeassistant.helpers.update_coordinator import (
     CoordinatorEntity,
 )
-from bluetti_bt_lib import build_device
+from .bluetti_bt_lib import build_device
 
 from .types import FullDeviceConfig
 from . import device_info as dev_info, get_unique_id
 from .const import DATA_COORDINATOR, DOMAIN
 from .coordinator import PollingCoordinator
-from .utils import mac_loggable, unique_id_logable
+from .utils import controls_enabled, mac_loggable, unique_id_logable
 
 
 async def async_setup_entry(
@@ -44,7 +44,7 @@ async def async_setup_entry(
     sensors_to_add = []
     bool_fields = bluetti_device.get_bool_fields()
 
-    if config.use_encryption:
+    if not controls_enabled(config.use_encryption, bluetti_device):
         bool_fields = bool_fields + bluetti_device.get_switch_fields()
 
     for field in bool_fields:
@@ -98,7 +98,6 @@ class BluettiBinarySensor(CoordinatorEntity, BinarySensorEntity):
         self._attr_available = True
         self._unavailable_counter = 0
         self._attr_extra_state_attributes = {}
-        self.async_write_ha_state()
 
     def _set_unavailable(self, cause: str = "Unknown"):
         """Set sensor as unavailable."""

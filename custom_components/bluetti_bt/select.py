@@ -3,27 +3,30 @@
 from __future__ import annotations
 import asyncio
 import logging
-import async_timeout
-from bleak import BleakScanner
-from bleak_retry_connector import BleakClientWithServiceCache, establish_connection
 from homeassistant.components.select import SelectEntity
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.const import EntityCategory
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.entity import DeviceInfo
 from homeassistant.helpers.update_coordinator import (
     CoordinatorEntity,
 )
 
-from bluetti_bt_lib import build_device, BluettiDevice, DeviceWriter, FieldName
-from bluetti_bt_lib.fields import SelectField
+from .bluetti_bt_lib import build_device, BluettiDevice, FieldName
+from .bluetti_bt_lib.fields import SelectField
 
 from .types import FullDeviceConfig, get_category
 from . import device_info as dev_info, get_unique_id
 from .const import DATA_COORDINATOR, DATA_LOCK, DOMAIN
 from .coordinator import PollingCoordinator
-from .utils import mac_loggable, unique_id_logable
+from .device_write import async_write_field
+from .utils import controls_enabled, mac_loggable, unique_id_logable
+
+# Selects that the device only accepts while the AC output is switched off
+AC_OUTPUT_MUST_BE_OFF = [FieldName.CTRL_AC_FREQUENCY]
+AC_OUTPUT_ON_ERROR = "Спочатку вимкніть AC-вихід"
 
 
 async def async_setup_entry(
@@ -39,10 +42,6 @@ async def async_setup_entry(
         f"{__name__}.{mac_loggable(config.address).replace(':', '_')}"
     )
 
-    if config.use_encryption is True:
-        logger.info("Controls are disabled on encrypted devices")
-        return None
-
     if config is None or not isinstance(coordinator, PollingCoordinator):
         logger.error("No coordinator found")
         return None
@@ -53,6 +52,10 @@ async def async_setup_entry(
 
     # Add switches
     bluetti_device = build_device(config.name)
+
+    if not controls_enabled(config.use_encryption, bluetti_device):
+        logger.info("Controls are disabled on encrypted devices")
+        return None
 
     switches_to_add = []
     switch_fields = bluetti_device.get_select_fields()
@@ -120,7 +123,6 @@ class BluettiSelect(CoordinatorEntity, SelectEntity):
         self._attr_available = True
         self._unavailable_counter = 0
         self._attr_extra_state_attributes = {}
-        self.async_write_ha_state()
 
     def _set_unavailable(self, cause: str = "Unknown"):
         """Set switch as unavailable."""
@@ -173,11 +175,48 @@ class BluettiSelect(CoordinatorEntity, SelectEntity):
             return
 
         self._set_available()
-        self.current_option = response_data.name
+        self._attr_current_option = response_data.name
         self.async_write_ha_state()
+
+    def _is_ac_output_on(self) -> bool:
+        """Return True if the AC output is currently switched on (register 1509)."""
+        data = self.coordinator.data
+
+        if not isinstance(data, dict):
+            return False
+
+        return any(
+            data.get(key) is True
+            for key in (FieldName.AC_OUTPUT_ON.value, FieldName.CTRL_AC.value)
+        )
+
+    def _is_ac_input_present(self) -> bool:
+        """Return True if grid AC input is connected."""
+        data = self.coordinator.data
+        if not isinstance(data, dict):
+            return False
+
+        ac_in_v = data.get(FieldName.AC_INPUT_VOLTAGE.value)
+        ac_in_f = data.get(FieldName.AC_INPUT_FREQUENCY.value)
+        return (ac_in_v is not None and ac_in_v > 50) or (
+            ac_in_f is not None and ac_in_f > 0
+        )
 
     async def async_select_option(self, option: str):
         """Set the entity to value."""
+        if FieldName(self._field.name) in AC_OUTPUT_MUST_BE_OFF:
+            if self._is_ac_output_on():
+                self._logger.warning(
+                    "Refusing to set %s while AC output is on", self._response_key
+                )
+                raise HomeAssistantError(AC_OUTPUT_ON_ERROR)
+            if self._is_ac_input_present():
+                self._logger.warning(
+                    "Refusing to set %s while AC input is connected",
+                    self._response_key,
+                )
+                raise HomeAssistantError("Спочатку від'єднайте вхідну мережу 220В")
+
         self._logger.debug(
             "Set %s on %s to %s",
             self._response_key,
@@ -186,36 +225,14 @@ class BluettiSelect(CoordinatorEntity, SelectEntity):
         )
         await self.write_to_device(option)
 
-    async def write_to_device(self, state: str):
+    async def write_to_device(self, state):
         """Write to device."""
-
-        try:
-            device = await BleakScanner.find_device_by_address(self._address, timeout=5)
-
-            if device is None:
-                return
-
-            client = await establish_connection(
-                BleakClientWithServiceCache,
-                device,
-                device.name or "Unknown Device",
-                max_attempts=10,
-            )
-
-            if not client.is_connected:
-                return
-
-            writer = DeviceWriter(client, self._bluetti_device, lock=self._lock)
-
-            async with async_timeout.timeout(15):
-                # Send command
-                await writer.write(self._field.name, state)
-
-                # Wait until device has changed value, otherwise reading register might reset it
-                await asyncio.sleep(5)
-
-        except TimeoutError:
-            self._logger.error("Timed out for device %s", mac_loggable(self._address))
-            return None
-
-        await self.coordinator.async_request_refresh()
+        await async_write_field(
+            self.hass,
+            self.coordinator,
+            self._bluetti_device,
+            self._lock,
+            self._field.name,
+            state,
+            self._logger,
+        )

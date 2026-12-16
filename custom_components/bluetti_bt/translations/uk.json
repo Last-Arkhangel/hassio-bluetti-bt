@@ -1,0 +1,112 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "data": {
+          "address": "Пристрій"
+        }
+      }
+    },
+    "abort": {
+      "no_unconfigured_devices": "Пристроїв не знайдено"
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "data": {
+          "polling_interval": "Інтервал опитування в секундах (потрібен перезапуск)",
+          "polling_timeout": "Таймаут опитування в секундах (потрібен перезапуск)",
+          "max_retries": "Максимум спроб підключення (потрібен перезапуск)"
+        }
+      }
+    },
+    "abort": {
+      "invalid_interval": "Некоректний інтервал опитування. Використовуйте від 5 секунд",
+      "invalid_timeout": "Некоректний таймаут опитування. Використовуйте від 1 секунди",
+      "invalid_retries": "Некоректна кількість спроб. Використовуйте 1 або більше"
+    }
+  },
+  "entity": {
+    "sensor": {
+      "ac_input_current": { "name": "Струм AC входу" },
+      "ac_input_frequency": { "name": "Частота AC входу" },
+      "ac_input_power": { "name": "Потужність AC входу" },
+      "ac_input_voltage": { "name": "Напруга AC входу" },
+      "ac_output_frequency": { "name": "Частота AC виходу" },
+      "ac_output_mode": { "name": "Режим AC виходу" },
+      "ac_output_on": { "name": "AC вихід увімкнено" },
+      "ac_output_current": { "name": "Струм AC виходу" },
+      "ac_output_power": { "name": "Потужність AC виходу" },
+      "ac_output_voltage": { "name": "Напруга AC виходу" },
+      "ctrl_ac_frequency": { "name": "Налаштування частоти AC" },
+      "total_battery_percent": { "name": "Заряд батареї" },
+      "soc_range_end": { "name": "Максимум SOC" },
+      "soc_range_start": { "name": "Мінімум SOC" },
+      "ctrl_eco_min_power_ac": { "name": "Поріг AC-ECO" },
+      "ctrl_eco_min_power_dc": { "name": "Поріг DC-ECO" },
+      "ctrl_split_phase_mode": { "name": "Режим розділеної фази" },
+      "ctrl_charging_mode": { "name": "Режим заряджання" },
+      "ctrl_display_timeout": { "name": "Автоматичний сон" },
+      "ctrl_eco_time_mode": { "name": "Таймер ECO" },
+      "ctrl_eco_time_mode_ac": { "name": "Таймер AC-ECO" },
+      "ctrl_eco_time_mode_dc": { "name": "Таймер DC-ECO" },
+      "ctrl_led_mode": { "name": "Режим підсвітки" },
+      "ctrl_ups_mode": { "name": "Режим ДБЖ (UPS)" },
+      "dc_input_current": { "name": "Струм PV / DC входу" },
+      "dc_input_power": { "name": "Потужність PV / DC входу" },
+      "dc_input_voltage": { "name": "Напруга PV / DC входу" },
+      "dc_output_on": { "name": "DC вихід увімкнено" },
+      "dc_output_power": { "name": "Потужність DC виходу" },
+      "device_type": { "name": "Модель пристрою" },
+      "device_sn": { "name": "Серійний номер" },
+      "power_generation": { "name": "Згенеровано електроенергії" },
+      "power_lifting_on": { "name": "Power Lifting увімкнено" },
+      "time_remaining": { "name": "Залишок часу" },
+      "version_arm": { "name": "Версія ARM" },
+      "version_bms": { "name": "Версія BMS" },
+      "version_dsp": { "name": "Версія DSP" },
+      "wifi_name": { "name": "Назва Wi-Fi" },
+      "pack_voltage": { "name": "Напруга" },
+      "pack_battery_soc": { "name": "Заряд SOC" },
+      "pack_cell_voltages": { "name": "Напруга комірки {cell_num}" }
+    },
+    "switch": {
+      "ctrl_ac": { "name": "AC вихід (220В)" },
+      "ctrl_charging_mode": { "name": "Режим заряджання" },
+      "ctrl_dc": { "name": "DC вихід (12В/USB)" },
+      "ctrl_eco": { "name": "Режим ECO" },
+      "ctrl_eco_ac": { "name": "AC-ECO" },
+      "ctrl_eco_dc": { "name": "DC-ECO" },
+      "ctrl_grid_self_adaptation": { "name": "Самоадаптація до мережі" },
+      "ctrl_power_lifting": { "name": "Збільшення потужності (Power Lifting)" },
+      "ctrl_power_off": { "name": "Вимкнення живлення" }
+    },
+    "number": {
+      "ctrl_eco_min_power_ac": { "name": "AC-ECO Живлення" },
+      "ctrl_eco_min_power_dc": { "name": "DC-ECO Живлення" }
+    },
+    "select": {
+      "ctrl_ac_frequency": { "name": "Частота AC виходу" },
+      "ctrl_charging_mode": { "name": "Режим заряджання" },
+      "ctrl_display_timeout": { "name": "Автоматичний сон" },
+      "ctrl_eco_time_mode": { "name": "Таймер ECO" },
+      "ctrl_eco_time_mode_ac": { "name": "AC-ECO Вимикання" },
+      "ctrl_eco_time_mode_dc": { "name": "DC-ECO Вимикання" },
+      "ctrl_led_mode": { "name": "Режим підсвітки" },
+      "ctrl_ups_mode": { "name": "Режим ДБЖ (UPS)" }
+    },
+    "binary_sensor": {
+      "ctrl_ac": { "name": "AC вихід (220В)" },
+      "ctrl_dc": { "name": "DC вихід (12В/USB)" },
+      "ctrl_eco": { "name": "Режим ECO" },
+      "ctrl_eco_ac": { "name": "AC-ECO" },
+      "ctrl_eco_dc": { "name": "DC-ECO" },
+      "ctrl_grid_self_adaptation": { "name": "Самоадаптація до мережі" },
+      "ctrl_power_lifting": { "name": "Power Lifting" },
+      "ac_output_on": { "name": "AC вихід" },
+      "dc_output_on": { "name": "DC вихід" },
+      "power_lifting_on": { "name": "Power Lifting" }
+    }
+  }
+}

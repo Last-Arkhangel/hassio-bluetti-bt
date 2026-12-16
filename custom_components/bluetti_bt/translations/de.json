@@ -86,6 +86,9 @@
       "ac_p3_voltage": {
         "name": "AC Phase 3 Spannung"
       },
+      "ctrl_ac_frequency": {
+        "name": "AC Frequenz Einstellung"
+      },
       "total_battery_percent": {
         "name": "Batterie Ladestand"
       },
@@ -298,6 +301,9 @@
       "ctrl_eco_dc": {
         "name": "Eco Modus DC"
       },
+      "ctrl_grid_self_adaptation": {
+        "name": "Netz-Selbstanpassung"
+      },
       "ctrl_power_lifting": {
         "name": "Power Lifting"
       },
@@ -305,7 +311,18 @@
         "name": "Ausschalter"
       }
     },
+    "number": {
+      "ctrl_eco_min_power_ac": {
+        "name": "Eco Minimum Power AC"
+      },
+      "ctrl_eco_min_power_dc": {
+        "name": "Eco Minimum Power DC"
+      }
+    },
     "select": {
+      "ctrl_ac_frequency": {
+        "name": "AC Frequenz Einstellung"
+      },
       "ctrl_charging_mode": {
         "name": "Lademodus"
       },
@@ -349,6 +366,9 @@
       },
       "ctrl_generator": {
         "name": "Generator Modus"
+      },
+      "ctrl_grid_self_adaptation": {
+        "name": "Netz-Selbstanpassung"
       },
       "ctrl_power_lifting": {
         "name": "Power Lifting"

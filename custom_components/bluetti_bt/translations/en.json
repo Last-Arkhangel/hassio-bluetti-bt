@@ -48,7 +48,7 @@
         "name": "AC Output Mode"
       },
       "ac_output_on": {
-        "name": "AC Output eingeschaltet"
+        "name": "AC Output"
       },
       "ac_output_current": {
         "name": "AC Output Current"
@@ -85,6 +85,9 @@
       },
       "ac_p3_voltage": {
         "name": "AC Phase 3 Voltage"
+      },
+      "ctrl_ac_frequency": {
+        "name": "AC Frequency Setting"
       },
       "total_battery_percent": {
         "name": "Battery SOC"
@@ -298,6 +301,9 @@
       "ctrl_eco_dc": {
         "name": "Eco Mode DC"
       },
+      "ctrl_grid_self_adaptation": {
+        "name": "Grid Self-Adaptation"
+      },
       "ctrl_power_lifting": {
         "name": "Power Lifting"
       },
@@ -305,7 +311,18 @@
         "name": "Poweroff"
       }
     },
+    "number": {
+      "ctrl_eco_min_power_ac": {
+        "name": "Eco Minimum Power AC"
+      },
+      "ctrl_eco_min_power_dc": {
+        "name": "Eco Minimum Power DC"
+      }
+    },
     "select": {
+      "ctrl_ac_frequency": {
+        "name": "AC Frequency Setting"
+      },
       "ctrl_charging_mode": {
         "name": "Charging Mode"
       },
@@ -349,6 +366,9 @@
       },
       "ctrl_generator": {
         "name": "Generator Mode"
+      },
+      "ctrl_grid_self_adaptation": {
+        "name": "Grid Self-Adaptation"
       },
       "ctrl_power_lifting": {
         "name": "Power Lifting"

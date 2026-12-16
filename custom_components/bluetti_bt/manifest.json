@@ -28,9 +28,10 @@
     "codeowners": ["@Patrick762"],
     "config_flow": true,
     "dependencies": ["bluetooth_adapters"],
-    "documentation": "https://github.com/Patrick762/hassio-bluetti-bt",
+    "documentation": "https://github.com/Last-Arkhangel/hassio-bluetti-bt",
     "integration_type": "device",
     "iot_class": "local_polling",
-    "issue_tracker": "https://github.com/Patrick762/hassio-bluetti-bt/issues",
-    "version": "0.2.4"
+    "issue_tracker": "https://github.com/Last-Arkhangel/hassio-bluetti-bt/issues",
+    "requirements": ["crcmod==1.7", "pyasn1>=0.6.1"],
+    "version": "0.2.4-ac2a"
 }
