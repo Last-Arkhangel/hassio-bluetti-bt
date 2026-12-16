@@ -1,10 +1,12 @@
 import asyncio
+import contextlib
 import logging
 from typing import Any
-import async_timeout
+
 from bleak import BleakClient
 from bleak.exc import BleakError
 
+from .device_reader import DeviceReader, DeviceReaderConfig
 from ..const import WRITE_UUID
 from ..base_devices import BluettiDevice
 from ..utils.privacy import mac_loggable
@@ -17,12 +19,20 @@ class DeviceWriterConfig:
 
 
 class DeviceWriter:
+    """Writes a single value over an already connected client.
+
+    `lock` is optional: pass it only if nobody else is holding it already. When the
+    caller serializes access to the device itself (connect, write and disconnect under
+    one lock), leave it out, otherwise the writer would wait for a lock its own
+    caller holds.
+    """
+
     def __init__(
         self,
         bleak_client: BleakClient,
         bluetti_device: BluettiDevice,
         config: DeviceWriterConfig = DeviceWriterConfig(),
-        lock: asyncio.Lock = asyncio.Lock(),
+        lock: asyncio.Lock | None = None,
     ):
         self.client = bleak_client
         self.bluetti_device = bluetti_device
@@ -33,27 +43,36 @@ class DeviceWriter:
             f"{__name__}.{mac_loggable(bleak_client.address).replace(':', '_')}"
         )
 
-    async def write(self, field: str, value: Any):
-        if self.config.use_encryption:
-            self.logger.error("Encryption on writes is not yet supported")
-            return
+    def _guard(self):
+        if self.polling_lock is None:
+            return contextlib.nullcontext()
+        return self.polling_lock
 
+    async def write(self, field: str, value: Any) -> bool:
+        """Write a value. Returns True if it was sent (and, with encryption, confirmed)."""
         available_fields = [f.name for f in self.bluetti_device.fields]
         if field not in available_fields:
             self.logger.error("Field not supported")
-            return
+            return False
 
         command = self.bluetti_device.build_write_command(field, value)
 
         if command is None:
             self.logger.error("Field is not writeable")
-            return
+            return False
+
+        if self.config.use_encryption:
+            if not self.bluetti_device.supports_encrypted_writes:
+                self.logger.error("Encrypted writes are not supported for this device")
+                return False
+
+            return await self._write_encrypted(command)
 
         self.logger.debug("Writing to device register")
 
-        async with self.polling_lock:
+        async with self._guard():
             try:
-                async with async_timeout.timeout(self.config.timeout):
+                async with asyncio.timeout(self.config.timeout):
                     if not self.client.is_connected:
                         self.logger.debug("Connecting to device")
                         await self.client.connect()
@@ -68,16 +87,36 @@ class DeviceWriter:
                     )
 
                     self.logger.debug("Write successful")
+                    return True
 
             except TimeoutError:
                 self.logger.warning("Timeout")
-                return None
             except BleakError as err:
                 self.logger.warning("Bleak error: %s", err)
-                return None
             except BaseException as err:
                 self.logger.warning("Unknown error: %s", err)
-                return None
-            finally:
-                await self.client.disconnect()
-                self.logger.debug("Disconnected from device")
+
+        return False
+
+    async def _write_encrypted(self, command) -> bool:
+        """Do the encryption handshake and send the encrypted write command.
+
+        Reuses the handshake and AES handling of the DeviceReader, so reads and writes
+        always use the very same implementation.
+        """
+        self.logger.debug("Writing to device register (encrypted)")
+
+        reader = DeviceReader(
+            self.client.address,
+            self.bluetti_device,
+            asyncio.get_running_loop().create_future,
+            DeviceReaderConfig(self.config.timeout, True),
+            ble_client=self.client,
+        )
+
+        async with self._guard():
+            try:
+                return await reader.write(command)
+            except BaseException as err:
+                self.logger.warning("Unknown error: %s", err)
+                return False

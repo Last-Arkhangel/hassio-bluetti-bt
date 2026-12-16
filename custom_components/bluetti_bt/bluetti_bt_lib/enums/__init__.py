@@ -1,3 +1,4 @@
+from .ac_frequency_mode import *
 from .charging_mode import *
 from .display_mode import *
 from .eco_mode import *

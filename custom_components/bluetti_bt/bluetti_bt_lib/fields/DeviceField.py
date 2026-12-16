@@ -15,6 +15,10 @@ class DeviceField:
     def is_writeable(self) -> bool:
         return False
 
+    def get_write_address(self) -> int:
+        """Register to send write commands to (same as the read address by default)."""
+        return self.address
+
     def allowed_write_type(self, value: Any) -> bool:
         return False
 

@@ -15,5 +15,13 @@ class WriteableRegister(DeviceRegister):
     def parse_response(self, response: bytes):
         return bytes(response[4:6])
 
+    def is_acknowledged(self, response: bytes) -> bool:
+        """True if the device echoed this exact write (function 0x06, same address and value)."""
+        return (
+            len(response) >= 6
+            and response[1] == RegisterAction.WRITE.value
+            and bytes(response[2:6]) == bytes(self.cmd[2:6])
+        )
+
     def __repr__(self):
         return f"WriteableRegister(address={self.address}, value={self.value:#04x})"

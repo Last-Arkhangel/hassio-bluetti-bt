@@ -4,13 +4,17 @@ from .FieldUnit import *
 
 from .BoolField import *
 from .BoolFieldNonZero import *
+from .BoolFieldV2 import *
 from .DecimalArrayField import *
 from .DecimalField import *
+from .DecimalAutoScaleField import *
 from .EnumField import *
 from .SelectField import *
 from .SerialNumberField import *
 from .StringField import *
 from .SwapStringField import *
 from .SwitchField import *
+from .SwitchFieldV2 import *
 from .UIntField import *
+from .NumberField import *
 from .VersionField import *

@@ -1,6 +1,6 @@
 import asyncio
 import logging
-import async_timeout
+
 from typing import Any, Callable, List, cast
 from bleak import BleakClient, BleakScanner
 from bleak.exc import BleakError
@@ -9,7 +9,7 @@ from bleak_retry_connector import BleakClientWithServiceCache, establish_connect
 from .encryption import BluettiEncryption, Message, MessageType, AES_BLOCK_SIZE
 from ..base_devices import BluettiDevice
 from ..const import NOTIFY_UUID, WRITE_UUID
-from ..registers import ReadableRegisters, DeviceRegister
+from ..registers import ReadableRegisters, WriteableRegister, DeviceRegister
 from ..utils.privacy import mac_loggable
 
 
@@ -69,7 +69,7 @@ class DeviceReader:
 
         async with self.polling_lock:
             try:
-                async with async_timeout.timeout(self.config.timeout):
+                async with asyncio.timeout(self.config.timeout):
                     self.logger.debug("Searching for device")
 
                     if self.ble_client:
@@ -109,7 +109,7 @@ class DeviceReader:
                         self.config.use_encryption
                         and not self.encryption.is_ready_for_commands
                     ):
-                        await asyncio.sleep(5)
+                        await asyncio.sleep(0.2)
                         self.logger.debug("Encryption handshake not finished yet")
 
                     for register in registers:
@@ -188,15 +188,75 @@ class DeviceReader:
                     await self.client.disconnect()
                     self.logger.debug("Disconnected from device")
 
-            # Reset Encryption keys
-            self.encryption.reset()
-            self.encrypted_buffer.clear()
+                # Reset Encryption keys
+                self.encryption.reset()
+                self.encrypted_buffer.clear()
 
             # Check if dict is empty
             if not parsed_data:
                 return None
 
             return parsed_data
+
+    async def write(self, command: WriteableRegister) -> bool:
+        """Send a write command over the already connected `ble_client`.
+
+        Does the encryption handshake first if encryption is enabled, encrypts the
+        command exactly like read commands and waits for the device to confirm it.
+
+        The caller owns the connection and the polling lock: this neither takes the
+        lock nor disconnects the client.
+        """
+        client = self.ble_client
+
+        if client is None:
+            self.logger.error("A connected client is required to write")
+            return False
+
+        self.client = client
+
+        try:
+            async with asyncio.timeout(self.config.timeout):
+                if not self.has_notifier:
+                    await client.start_notify(NOTIFY_UUID, self._notification_handler)
+                    self.has_notifier = True
+
+                while (
+                    self.config.use_encryption
+                    and not self.encryption.is_ready_for_commands
+                ):
+                    await asyncio.sleep(0.5)
+
+                response = bytes(await self._async_send_command(command))
+
+        except TimeoutError:
+            self.logger.warning("Timeout while writing")
+            return False
+        except BleakError as err:
+            self.logger.warning("Bleak error: %s", err)
+            return False
+        finally:
+            if self.has_notifier:
+                try:
+                    await client.stop_notify(NOTIFY_UUID)
+                except Exception:  # pylint: disable=broad-except
+                    # Ignore errors here
+                    pass
+                self.has_notifier = False
+
+            # Reset Encryption keys
+            self.encryption.reset()
+            self.encrypted_buffer.clear()
+
+        if command.is_acknowledged(response):
+            return True
+
+        if command.is_exception_response(response):
+            self.logger.warning("Device rejected the write (exception %s)", response[2:3].hex())
+        else:
+            self.logger.warning("Device did not acknowledge the write")
+
+        return False
 
     async def _async_send_command(self, registers: DeviceRegister) -> bytes:
         """Send command and return response"""
@@ -331,7 +391,5 @@ class DeviceReader:
         # Save data
         self.notify_response.extend(data)
 
-        if self.notify_future is None:
-            return
-
-        self.notify_future.set_result(self.notify_response)
+        if self.notify_future is not None and not self.notify_future.done():
+            self.notify_future.set_result(self.notify_response)

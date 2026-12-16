@@ -1,10 +1,20 @@
 from typing import Any, List
 
 from ..registers import ReadableRegisters, WriteableRegister
-from ..fields import DeviceField, BoolField, BoolFieldNonZero, SwitchField, SelectField
+from ..fields import (
+    DeviceField,
+    BoolField,
+    BoolFieldNonZero,
+    NumberField,
+    SwitchField,
+    SelectField,
+)
 
 
 class BluettiDevice:
+    supports_encrypted_writes: bool = False
+    """True if writes over an encrypted connection are known to work for this device."""
+
     def __init__(
         self,
         fields: List[DeviceField],
@@ -33,6 +43,28 @@ class BluettiDevice:
         for f in self.pack_fields:
             group = ReadableRegisters(f.address, f.size)
             self.pack_polling_registers.append(group)
+
+    @staticmethod
+    def group_contiguous_registers(
+        fields: List[DeviceField],
+    ) -> List[ReadableRegisters]:
+        """Merge fields into as few read requests as possible.
+
+        Only strictly adjacent (or duplicate/overlapping) register ranges are merged.
+        A gap of even a single register starts a new request, because some devices
+        answer a read over a non-existent register with an exception and drop the
+        whole block.
+        """
+        spans = sorted({(f.address, f.address + f.size) for f in fields})
+        merged: List[List[int]] = []
+
+        for start, end in spans:
+            if merged and start <= merged[-1][1]:
+                merged[-1][1] = max(merged[-1][1], end)
+            else:
+                merged.append([start, end])
+
+        return [ReadableRegisters(start, end - start) for start, end in merged]
 
     def get_polling_registers(self) -> List[ReadableRegisters]:
         """Returns all registers required to poll device fields"""
@@ -111,8 +143,13 @@ class BluettiDevice:
                 value = field.e[value].value
         elif isinstance(field, SwitchField):
             value = 1 if value else 0
+        elif isinstance(field, NumberField):
+            if isinstance(value, float) and value.is_integer():
+                value = int(value)
+            if not field.allowed_write_type(value):
+                return None
 
-        return WriteableRegister(field.address, value)
+        return WriteableRegister(field.get_write_address(), value)
 
     def get_bool_fields(self):
         """Returns all bool fields for this device"""
@@ -131,6 +168,10 @@ class BluettiDevice:
         """Returns all select fields for this device"""
         return [f for f in self.fields if isinstance(f, SelectField)]
 
+    def get_number_fields(self):
+        """Returns all number fields for this device"""
+        return [f for f in self.fields if isinstance(f, NumberField)]
+
     def get_sensor_fields(self):
         """Returns all sensor fields for this device"""
         return [
@@ -140,4 +181,5 @@ class BluettiDevice:
             and not isinstance(f, BoolFieldNonZero)
             and not isinstance(f, SwitchField)
             and not isinstance(f, SelectField)
+            and not isinstance(f, NumberField)
         ]
